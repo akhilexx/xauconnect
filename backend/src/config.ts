@@ -55,6 +55,9 @@ const EnvSchema = z.object({
   PARASWAP_API_KEY: z.string().optional(),
   JUPITER_API_KEY: z.string().optional(),
   COINGECKO_API_KEY: z.string().optional(),
+  TOKEN_CHECK_ENABLED: z.string().optional().transform((value) => value === "1" || value === "true"),
+  TOKEN_CHECK_COINGECKO_PLAN: z.enum(["pro", "demo"]).default("demo"),
+  TOKEN_CHECK_COINGECKO_KEY: z.string().optional(),
   BIRDEYE_API_KEY: z.string().optional(),
   WEB3_STORAGE_TOKEN: z.string().optional(),
 

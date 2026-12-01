@@ -27,6 +27,7 @@ export const MOBILE_TABS: SiteNavItem[] = [
 ];
 
 export const MORE_NAV: SiteNavItem[] = [
+  { href: "/check", label: "Token Check", mark: BRAND_NAV_ICONS.simulation },
   { href: "/buy-crypto", label: "Buy / Sell", mark: BRAND_NAV_ICONS.buySell },
   { href: "/liquidity", label: "Liquidity", mark: BRAND_NAV_ICONS.liquidity },
   { href: "/learn", label: "Learn", mark: BRAND_NAV_ICONS.learn },
@@ -62,6 +63,7 @@ export function isTabActive(pathname: string, href: string): boolean {
 export function isMoreActive(pathname: string): boolean {
   return (
     isTabActive(pathname, ADMIN_CONSOLE_PATH) ||
+    isTabActive(pathname, "/check") ||
     pathname.startsWith("/buy-crypto") ||
     pathname.startsWith("/sell-crypto") ||
     pathname.startsWith("/liquidity") ||

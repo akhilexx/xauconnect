@@ -122,12 +122,16 @@ export async function fetchJupiterBuild(params: URLSearchParams): Promise<Jupite
   return res.json() as Promise<JupiterBuildResponse>;
 }
 
-export async function fetchJupiterOrder(params: URLSearchParams): Promise<Record<string, unknown>> {
+export function fetchJupiterOrderResponse(params: URLSearchParams, signal?: AbortSignal): Promise<Response> {
   if (!env.JUPITER_API_KEY) {
     throw new Error("JUPITER_API_KEY required for Jupiter v2");
   }
   const url = `${JUPITER_V2_BASE}/order?${params.toString()}`;
-  const res = await fetch(url, { headers: { accept: "application/json", ...jupiterApiHeaders() } });
+  return fetch(url, { signal, headers: { accept: "application/json", ...jupiterApiHeaders() } });
+}
+
+export async function fetchJupiterOrder(params: URLSearchParams): Promise<Record<string, unknown>> {
+  const res = await fetchJupiterOrderResponse(params);
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(`jupiter v2 order ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`);

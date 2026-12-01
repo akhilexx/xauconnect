@@ -189,6 +189,12 @@ export function TokenDetail({ chainKey, address }: { chainKey: string; address: 
           <GlassButton className="w-full sm:w-auto" onClick={() => router.push(tradeHref)}>
             <ArrowLeftRight className="h-4 w-4" /> Trade {token.symbol}
           </GlassButton>
+          {chainKey === "solana" && (
+            <Link href={`/check?${new URLSearchParams({ mint: address })}`}
+              className="inline-flex min-h-10 items-center self-start rounded-md text-sm font-semibold text-gold-dark underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-deep sm:self-end">
+              Check before you swap
+            </Link>
+          )}
         </div>
       </GlassCard>
 

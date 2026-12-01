@@ -22,6 +22,7 @@ import { launchpadRouter } from "./routes/launchpad.js";
 import { walletRouter } from "./routes/wallet.js";
 import { adminRouter } from "./routes/admin.js";
 import { onrampRouter } from "./routes/onramp.js";
+import { tokenCheckRouter } from "./routes/token-check.js";
 import { isOnrampEnabled } from "./services/onramp/index.js";
 import { attachWebSocket, stopWebSocket } from "./ws/server.js";
 import { logProductionReadiness } from "./production-check.js";
@@ -85,6 +86,7 @@ async function main() {
   app.use("/swap", swapRouter);
   app.use("/lp", lpRouter);
   app.use("/market", marketRouter);
+  app.use("/token-check", tokenCheckRouter);
   app.use("/launchpad", launchpadRouter);
   app.use("/wallet", walletRouter);
   app.use("/onramp", onrampRouter);

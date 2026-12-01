@@ -12,6 +12,7 @@
  *     embedded Solana signer (structured placeholder)
  */
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useWallet as useSolanaWallet } from "@solana/wallet-adapter-react";
@@ -26,6 +27,8 @@ import {
   getChainLogoUrl,
   getTokensForChain,
   NATIVE_TOKEN_ADDRESS,
+  SOLANA_USDC_MINT,
+  TokenCheckRequestSchema,
   formatBps,
   formatUnits,
   isCatalogNative,
@@ -39,6 +42,7 @@ import {
   type QuoteRequest,
   type RouteQuote,
   type SwapTx,
+  type TokenCheckReport,
   type TokenInfo,
 } from "@xauconnect/utils";
 import { ERC20_ABI } from "@xauconnect/sdk";
@@ -75,6 +79,12 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(t);
   }, [value, ms]);
   return debounced;
+}
+
+function inputCheckHref(mint: string | null, amountUsdc: string | null): string {
+  const result = TokenCheckRequestSchema.safeParse({ mint, amountUsdc });
+  if (!result.success) return "/check";
+  return `/check?${new URLSearchParams({ mint: result.data.mint, amount: result.data.amountUsdc })}`;
 }
 
 type BalanceRow = { formatted: string; raw: string };
@@ -180,6 +190,7 @@ export function SwapPanel({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [executing, setExecuting] = useState(false);
   const [crossChainSteps, setCrossChainSteps] = useState<CrossChainStep[]>([]);
+  const [checkPreset, setCheckPreset] = useState<{ key: string; state: "ready" | "error" }>();
 
   const urlChain = presetChainKey ?? searchParams.get("chainKey");
   const urlFromChain = presetFromChainKey ?? searchParams.get("fromChain");
@@ -194,6 +205,11 @@ export function SwapPanel({
   const hasRouterPreset = Boolean(
     presetChainKey || presetFromChainKey || presetToChainKey || presetTokenOut || presetTokenIn,
   );
+  const checkAmount = searchParams.get("amount");
+  const fromTokenCheck = !hasRouterPreset && searchParams.get("source") === "token-check";
+  const checkKey = fromTokenCheck ? JSON.stringify([urlChain, urlIn, urlOut, checkAmount, isCrossPreset]) : null;
+  const checkStatus = checkKey && checkPreset?.key === checkKey ? checkPreset.state : "loading";
+  const readyForSwap = !checkKey || checkStatus === "ready";
 
   function resetToDefaultPair(activeChain = chainKey) {
     const tokens = getTokensForChain(activeChain);
@@ -259,6 +275,7 @@ export function SwapPanel({
   }, [chainKey, setSlippageBps]);
 
   useEffect(() => {
+    if (fromTokenCheck) return;
     if (!urlChain && !urlFromChain && !urlOut && !urlIn) return;
 
     async function resolveToken(chain: string, address: string): Promise<TokenInfo | null> {
@@ -326,7 +343,52 @@ export function SwapPanel({
 
     void applyPresets();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- apply only when URL preset changes
-  }, [urlChain, urlFromChain, urlToChain, urlOut, urlIn, urlMode, isCrossPreset, setChain]);
+  }, [fromTokenCheck, urlChain, urlFromChain, urlToChain, urlOut, urlIn, urlMode, isCrossPreset, setChain]);
+
+  useEffect(() => {
+    if (!checkKey) {
+      setCheckPreset(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    const input = TokenCheckRequestSchema.safeParse({ mint: urlOut, amountUsdc: checkAmount });
+    const solTokens = getTokensForChain("solana");
+    const usdc = solTokens.find((token) => token.address === SOLANA_USDC_MINT);
+    if (!input.success || !usdc || urlChain !== "solana" || urlIn !== usdc.address || isCrossPreset) {
+      setCheckPreset({ key: checkKey, state: "error" });
+      return;
+    }
+    const { mint, amountUsdc } = input.data;
+    void (async () => {
+      try {
+        const verified = await api.tokenCheckMint(mint, controller.signal);
+        if (controller.signal.aborted) return;
+        if (verified.mint !== mint || verified.program !== "spl-token" ||
+            !Number.isInteger(verified.decimals) || verified.decimals < 0 || verified.decimals > 255) {
+          setCheckPreset({ key: checkKey, state: "error" });
+          return;
+        }
+        const known = solTokens.find((token) => token.address === mint);
+        const report = queryClient.getQueryData<TokenCheckReport>(["token-check-report", mint, amountUsdc]);
+        const identity = report?.evidence.identity;
+        const metadata = identity?.status === "fresh" ? identity.value : undefined;
+        setSwapMode("same");
+        setChain("solana");
+        setTokenIn(usdc);
+        setTokenOut({
+          ...known, address: mint, chainKey: "solana", decimals: verified.decimals,
+          symbol: known?.symbol ?? metadata?.symbol ?? mint.slice(0, 6),
+          name: known?.name ?? metadata?.name ?? "Verified Solana mint",
+        });
+        setAmount(amountUsdc);
+        setSelectedDexId(undefined);
+        setCheckPreset({ key: checkKey, state: "ready" });
+      } catch {
+        if (!controller.signal.aborted) setCheckPreset({ key: checkKey, state: "error" });
+      }
+    })();
+    return () => controller.abort();
+  }, [checkKey, checkAmount, urlChain, urlIn, urlOut, isCrossPreset, queryClient, setChain]);
 
   const debouncedAmount = useDebounced(amount, 450);
   const amountInBase = useMemo(() => {
@@ -422,7 +484,7 @@ export function SwapPanel({
   });
 
   const crossChainRequest = useMemo(() => {
-    if (!isCrossChain || !tokenIn || !tokenOut || !amountInBase) return null;
+    if (!readyForSwap || !isCrossChain || !tokenIn || !tokenOut || !amountInBase) return null;
     return {
       fromChainKey,
       toChainKey,
@@ -434,7 +496,7 @@ export function SwapPanel({
       takerDestination: quoteDest,
     };
   }, [
-    isCrossChain,
+    isCrossChain, readyForSwap,
     fromChainKey,
     toChainKey,
     tokenIn,
@@ -447,7 +509,9 @@ export function SwapPanel({
 
   const quoteQuery = useQuery({
     queryKey: ["quote", chainKey, tokenIn?.address, tokenOut?.address, amountInBase, slippageBps, taker],
-    enabled: Boolean(!isCrossChain && tokenIn && tokenOut && amountInBase && fromChainKey === toChainKey),
+    ...(checkKey ? { staleTime: 0 } : {}),
+    enabled: Boolean(readyForSwap && (!checkKey || debouncedAmount === amount) &&
+      !isCrossChain && tokenIn && tokenOut && amountInBase && fromChainKey === toChainKey),
     refetchInterval: (query) => (query.state.error ? false : 12_000),
     retry: false,
     queryFn: () =>
@@ -1150,6 +1214,20 @@ export function SwapPanel({
     </>
   );
 
+  if (!readyForSwap) {
+    const checkHref = inputCheckHref(urlOut, checkAmount);
+    return (
+      <GlassCard variant="strong" className="space-y-3">
+        {checkStatus === "error" ? (
+          <>
+            <p role="alert" className="text-sm font-semibold text-ink">We couldn’t verify the exact token or amount from this Token Check link.</p>
+            <Link href={checkHref} className="inline-flex rounded-lg font-semibold text-gold-dark underline underline-offset-4">Return to Token Check</Link>
+          </>
+        ) : <p role="status" className="text-sm text-ink-muted">Verifying the token and amount from Token Check…</p>}
+      </GlassCard>
+    );
+  }
+
   return (
     <>
     <div className="flex min-w-0 flex-col gap-4">
@@ -1163,7 +1241,9 @@ export function SwapPanel({
           )}
         >
           <span className="font-medium text-ink-soft">
-            Swap preset from token link — change chain or tokens freely, or reset below.
+            {fromTokenCheck
+              ? "Pair and amount from Token Check. Swap gets a fresh quote."
+              : "Swap preset from token link — change chain or tokens freely, or reset below."}
           </span>
           <button
             type="button"

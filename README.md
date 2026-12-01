@@ -6,6 +6,59 @@ Open [xauconnect.com](https://xauconnect.com), pick one of six shared mainnet re
 
 Pitch deck: [xauconnect.com/pitch/xauconnect-gold-curve.pdf](https://xauconnect.com/pitch/xauconnect-gold-curve.pdf)
 
+## CoinGecko Long Tail submission: XAUConnect Token Check
+
+Before spending USDC on an unfamiliar Solana token, check the pool, token permissions, and a sell-back quote for your exact amount. No wallet is needed to run the check. A current preview can carry the checked pair and amount into XAUConnect Swap for a fresh quote.
+
+**Try locally:** [localhost:3000/check](http://localhost:3000/check). The [release and video checklist](docs/hackathon/token-check-demo.md) describes how to verify and publish the live entry.
+
+### Run Token Check
+
+Use Node.js 20+ and pnpm 10. From the repo root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm db:generate
+mkdir -p .local
+umask 077
+touch .local/token-check.env
+```
+
+Put these settings in the ignored `.local/token-check.env` file and fill in **your own** provider keys. No wallet key, database, or Redis is required for the guest check.
+
+```dotenv
+TOKEN_CHECK_ENABLED=1
+TOKEN_CHECK_COINGECKO_PLAN=demo
+TOKEN_CHECK_COINGECKO_KEY=
+JUPITER_API_KEY=
+# Optional: RPC_SOLANA=your configured mainnet RPC URL
+```
+
+Use `pro` with an Analyst key. Demo mode uses the same market and trading endpoints where available and does not request the Analyst-only ranked holder list. Compare to [the environment example](.env.example). Start the backend and web app in separate terminals:
+
+```sh
+DOTENV_CONFIG_PATH="$PWD/.local/token-check.env" pnpm --filter @xauconnect/backend dev
+pnpm --filter @xauconnect/web dev
+```
+
+Open `/check` and select a real example: [SOL](http://localhost:3000/check?mint=So11111111111111111111111111111111111111112&amount=25) or [WOJAK](http://localhost:3000/check?mint=8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump&amount=25). Run the check, open a source, then change the amount and check again. Live data and available routes can change. Use **Review in Swap** when offered to verify the amount and pair; a transaction does not have to be signed. To run the report tests:
+
+```sh
+pnpm --filter @xauconnect/backend exec tsx --test test/token-check.test.ts test/token-check-api.test.ts
+```
+
+### How CoinGecko API is used
+
+CoinGecko’s Solana top pools and the USDC reference price determine whether the requested order is large compared with pool liquidity, and whether the deepest eligible pool is below the liquidity threshold. Token info and holder distribution explain concentration and cover optional provider security findings. Recent trades show the buy and sell breakdown for the selected pool, including sample gaps. The result credits CoinGecko next to its evidence. Jupiter supplies the separate indicative buy and sell-back quotes.
+
+### How Solana is used
+
+Token Check reads the mint on Solana mainnet at confirmed commitment, decodes its SPL program, reads mint and freeze permissions, and uses the actual decimals when formatting quote amounts. The handoff re-verifies the mint before the existing XAUConnect Swap flow requests a fresh Solana quote.
+
+### Built for the hackathon from Dec 1, 2026
+
+The [pre-event baseline](https://github.com/akhilexx/xauconnect/tree/e177c725859dbf4fdb80418e0db99d4eea2de5c0) already includes the XAUConnect shell and theme, discovery, token details, Gold Curve and wallet signing. The new work is `/check`, the direct CoinGecko report API, decision and coverage rules, two-way previews, sharing, and the exact mint and amount handoff to Swap. See the [baseline comparison](https://github.com/akhilexx/xauconnect/compare/e177c725859dbf4fdb80418e0db99d4eea2de5c0...codex/coingecko-token-check).
+
 ## The six recipes
 
 These are partner configs. Every Gold Curve token reuses one of them. The rules are on the config account, not a promise in the interface.

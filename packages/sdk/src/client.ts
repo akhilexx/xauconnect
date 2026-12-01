@@ -30,6 +30,9 @@ import type {
   SwapTx,
   TokenInfo,
   TokenLaunchRequest,
+  TokenCheckMint,
+  TokenCheckReport,
+  TokenCheckRequest,
 } from "@xauconnect/utils";
 
 /** Social links a user can attach to their wallet profile. */
@@ -168,6 +171,16 @@ export class XauApiClient {
 
   private post<T>(path: string, data: unknown): Promise<T> {
     return this.request<T>(path, { method: "POST", body: JSON.stringify(data) });
+  }
+
+  tokenCheck(input: TokenCheckRequest, signal?: AbortSignal): Promise<TokenCheckReport> {
+    return this.request("/token-check/solana/report", {
+      method: "POST", body: JSON.stringify(input), signal,
+    });
+  }
+
+  tokenCheckMint(mint: string, signal?: AbortSignal): Promise<TokenCheckMint> {
+    return this.request(`/token-check/solana/mints/${encodeURIComponent(mint)}`, { signal });
   }
 
   // ── Auth ────────────────────────────────────────────────────────────────
