@@ -1,0 +1,150 @@
+1
+00:00:00,620 --> 00:00:03,430
+Someone sends you a Solana token
+address.
+
+2
+00:00:03,670 --> 00:00:05,516
+What would you check before swapping?
+
+3
+00:00:05,756 --> 00:00:07,706
+Meet XAUConnect Token Check.
+
+4
+00:00:10,620 --> 00:00:13,221
+Open Token Check in XAUConnect.
+
+5
+00:00:13,461 --> 00:00:17,872
+Paste the Solana token address and
+enter what you're considering spending.
+
+6
+00:00:18,112 --> 00:00:22,153
+Here we're checking WOJAK with 5,000
+USDC.
+
+7
+00:00:22,393 --> 00:00:24,506
+You don't need a wallet to get a
+result.
+
+8
+00:00:27,620 --> 00:00:29,954
+The result says: pause and review.
+
+9
+00:00:30,194 --> 00:00:34,315
+The selected pool had about $220,000 in
+liquidity.
+
+10
+00:00:34,555 --> 00:00:40,465
+That makes 5,000 USDC about 2.28
+percent of this pool's liquidity.
+
+11
+00:00:40,705 --> 00:00:45,426
+CoinGecko supplies the pool data and
+the USDC reference price that drive the
+
+12
+00:00:45,426 --> 00:00:45,929
+warning.
+
+13
+00:00:46,169 --> 00:00:48,340
+The pool reserve gives you context.
+
+14
+00:00:48,580 --> 00:00:52,040
+It can't tell you what price a route
+will actually get.
+
+15
+00:00:52,280 --> 00:00:56,516
+Separately, Solana confirms the mint
+and shows whether an authority can
+
+16
+00:00:56,516 --> 00:00:59,118
+create more tokens or freeze token
+accounts.
+
+17
+00:01:03,620 --> 00:01:09,100
+Now we change the amount to 25 USDC and
+check the same token again.
+
+18
+00:01:09,340 --> 00:01:16,178
+This is about 0.011 percent of the
+reference pool instead of 2.28 percent.
+
+19
+00:01:16,418 --> 00:01:18,624
+The check now offers a quote review.
+
+20
+00:01:18,864 --> 00:01:20,339
+The token didn't change.
+
+21
+00:01:20,579 --> 00:01:21,484
+The amount did.
+
+22
+00:01:25,620 --> 00:01:29,184
+Here are the buy and sell-back previews
+from Jupiter.
+
+23
+00:01:29,424 --> 00:01:33,186
+They're separate quotes from current
+markets, and they can change.
+
+24
+00:01:33,426 --> 00:01:39,695
+Choose Review in Swap to carry over the
+exact same WOJAK mint and 25 USDC.
+
+25
+00:01:39,935 --> 00:01:43,685
+Swap verifies the token's decimals and
+gets its own live quote.
+
+26
+00:01:43,925 --> 00:01:47,670
+You can see the pair and quote for
+yourself before deciding whether to
+
+27
+00:01:47,670 --> 00:01:48,593
+connect a wallet.
+
+28
+00:01:52,620 --> 00:01:55,035
+CoinGecko provides the market evidence.
+
+29
+00:01:55,275 --> 00:01:56,982
+Solana verifies the mint.
+
+30
+00:01:57,222 --> 00:02:01,270
+XAUConnect puts that information
+together before you decide whether to
+
+31
+00:02:01,270 --> 00:02:01,564
+swap.
+
+32
+00:02:01,804 --> 00:02:05,229
+Try it at XAUConnect.com/check.
+
+33
+00:02:05,469 --> 00:02:08,313
+The project and its sources are in the
+description.

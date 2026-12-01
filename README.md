@@ -10,9 +10,9 @@ Pitch deck: [xauconnect.com/pitch/xauconnect-gold-curve.pdf](https://xauconnect.
 
 Before spending USDC on an unfamiliar Solana token, check the pool, token permissions, and a sell-back quote for your exact amount. No wallet is needed to run the check. A current preview can carry the checked pair and amount into XAUConnect Swap for a fresh quote.
 
-**Live app:** [xauconnect.com/check](https://xauconnect.com/check) · **Try locally:** [localhost:3000/check](http://localhost:3000/check)
+**Live app:** [xauconnect.com/check](https://xauconnect.com/check) · **Demo:** [Watch the 2:12 walkthrough on YouTube](https://www.youtube.com/watch?v=xPGneGmvqrQ) · **Try locally:** [localhost:3000/check](http://localhost:3000/check)
 
-The [release and video checklist](docs/hackathon/token-check-demo.md) documents the deployment and demo workflow.
+The [release and video checklist](docs/hackathon/token-check-demo.md) documents the deployment and demo workflow. The demo's [timed English captions](docs/hackathon/token-check-en.srt) are also available here.
 
 <details>
 <summary>See three screenshots from the live app</summary>
