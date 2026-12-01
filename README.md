@@ -44,7 +44,7 @@ pnpm --filter @xauconnect/web dev
 Open `/check` and select a real example: [SOL](http://localhost:3000/check?mint=So11111111111111111111111111111111111111112&amount=25) or [WOJAK](http://localhost:3000/check?mint=8J69rbLTzWWgUJziFY8jeu5tDwEPBwUz4pKBMr5rpump&amount=25). Run the check, open a source, then change the amount and check again. Live data and available routes can change. Use **Review in Swap** when offered to verify the amount and pair; a transaction does not have to be signed. To run the report tests:
 
 ```sh
-pnpm --filter @xauconnect/backend exec tsx --test test/token-check.test.ts test/token-check-api.test.ts
+pnpm --filter @xauconnect/backend exec tsx --test test/token-check*.test.ts
 ```
 
 ### How CoinGecko API is used

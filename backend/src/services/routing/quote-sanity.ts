@@ -11,6 +11,7 @@ import { cached } from "../../cache.js";
 import { nativeTokenUsd } from "../../indexer/onchain/native-usd.js";
 import { logger } from "../../logger.js";
 import { lookupToken } from "../market-lookup.js";
+import { tokenCheckMint } from "../token-check/service.js";
 
 /** Output must retain at least this fraction of input USD (before user slippage). */
 const MIN_OUTPUT_VALUE_RATIO = 0.72;
@@ -53,9 +54,13 @@ function isWrappedNative(chainKey: string, address: string): boolean {
   return wrapped?.toLowerCase() === address.toLowerCase();
 }
 
-function decimalsFor(chainKey: string, address: string): number {
+async function decimalsFor(chainKey: string, address: string): Promise<number | null> {
   const catalog = findSwapCatalogToken(chainKey, address);
   if (catalog?.decimals != null) return catalog.decimals;
+  if (chainKey === "solana") {
+    // An unlisted Solana mint must not inherit the EVM fallback precision.
+    return (await tokenCheckMint(address).catch(() => null))?.decimals ?? null;
+  }
   const known = WELL_KNOWN_DECIMALS[address.toLowerCase()];
   if (known != null) return known;
   return 18;
@@ -89,8 +94,7 @@ function isStableLike(chainKey: string, address: string): boolean {
   );
 }
 
-/** Decimal-aware ratio guard — catches bad routes when USD oracles are down (429). */
-function validateOutputInputRatio(params: {
+type QuoteAmounts = {
   fromChainKey: string;
   tokenIn: string;
   amountIn: string;
@@ -98,9 +102,11 @@ function validateOutputInputRatio(params: {
   tokenOut: string;
   amountOut: string;
   slippageBps?: number;
-}): { ok: true } | { ok: false; reason: string } {
-  const inDec = decimalsFor(params.fromChainKey, params.tokenIn);
-  const outDec = decimalsFor(params.toChainKey, params.tokenOut);
+};
+
+/** Decimal-aware ratio guard — catches bad routes when USD oracles are down. */
+export function validateOutputInputRatio(params: QuoteAmounts, inDec: number, outDec: number):
+  { ok: true; requiresUsd?: true } | { ok: false; reason: string } {
   const inHuman = amountHuman(params.amountIn, inDec);
   const outHuman = amountHuman(params.amountOut, outDec);
   if (inHuman == null || outHuman == null) {
@@ -140,6 +146,11 @@ function validateOutputInputRatio(params: {
     const stableOut = isStableLike(params.toChainKey, params.tokenOut);
     if ((nativeIn && stableOut) || (nativeOut && stableIn) || (stableIn && stableOut)) {
       return { ok: true };
+    }
+    if (params.fromChainKey === "solana" && params.toChainKey === "solana") {
+      // A low unit price can make an ordinary long-tail trade exceed the unit
+      // ratio without excessive price impact. Require both USD price checks.
+      return { ok: true, requiresUsd: true };
     }
     return {
       ok: false,
@@ -183,6 +194,7 @@ async function usdValue(
   chainKey: string,
   tokenAddress: string,
   amountBase: string,
+  decimals: number,
 ): Promise<number | null> {
   let amount: bigint;
   try {
@@ -195,24 +207,22 @@ async function usdValue(
   const price = await tokenUsd(chainKey, tokenAddress);
   if (price == null || price <= 0) return null;
 
-  const decimals = decimalsFor(chainKey, tokenAddress);
   const human = Number(amount) / 10 ** decimals;
   if (!Number.isFinite(human) || human <= 0) return null;
-  return human * price;
+  const usd = human * price;
+  return Number.isFinite(usd) ? usd : null;
 }
 
-export async function validateSwapEconomics(params: {
-  fromChainKey: string;
-  tokenIn: string;
-  amountIn: string;
-  toChainKey: string;
-  tokenOut: string;
-  amountOut: string;
-  slippageBps?: number;
+export async function validateSwapEconomics(params: QuoteAmounts & {
   /** Cross-chain: reject when USD prices cannot be verified. */
   strict?: boolean;
 }): Promise<{ ok: true } | { ok: false; reason: string }> {
-  const ratioCheck = validateOutputInputRatio(params);
+  const [inDec, outDec] = await Promise.all([
+    decimalsFor(params.fromChainKey, params.tokenIn),
+    decimalsFor(params.toChainKey, params.tokenOut),
+  ]);
+  if (inDec === null || outDec === null) return { ok: false, reason: "Unable to verify token decimals" };
+  const ratioCheck = validateOutputInputRatio(params, inDec, outDec);
   if (!ratioCheck.ok) {
     logger.warn(
       {
@@ -228,12 +238,12 @@ export async function validateSwapEconomics(params: {
   }
 
   const [inUsd, outUsd] = await Promise.all([
-    usdValue(params.fromChainKey, params.tokenIn, params.amountIn),
-    usdValue(params.toChainKey, params.tokenOut, params.amountOut),
+    usdValue(params.fromChainKey, params.tokenIn, params.amountIn, inDec),
+    usdValue(params.toChainKey, params.tokenOut, params.amountOut, outDec),
   ]);
 
   if (inUsd == null || outUsd == null) {
-    if (params.strict) {
+    if (params.strict || ratioCheck.requiresUsd) {
       logger.debug(
         { inUsd, outUsd, tokenIn: params.tokenIn, tokenOut: params.tokenOut },
         "quote sanity: missing USD prices",
@@ -250,6 +260,10 @@ export async function validateSwapEconomics(params: {
   const ratio = outUsd / inUsd;
   const slippage = (params.slippageBps ?? 50) / 10_000;
   const threshold = MIN_OUTPUT_VALUE_RATIO - slippage;
+
+  if (ratioCheck.requiresUsd && ratio > 1.25) {
+    return { ok: false, reason: "Quoted output is far above the live market value" };
+  }
 
   if (ratio < threshold) {
     logger.warn(
